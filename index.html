@@ -1,0 +1,1119 @@
+<!doctype html>
+<html lang="ja">
+  <head>
+    <meta charset="utf-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover" />
+    <meta name="color-scheme" content="light dark" />
+    <link rel="icon" href="data:," />
+    <title>Ed25519 署名の検証</title>
+    <style>
+      :root {
+        --bg: #F5F4F1;
+        --surface: #FFFFFF;
+        --ink: #2E2A26;
+        --ink-soft: #7C756C;
+        --accent: #9C5568;
+        --accent-dark: #7E4254;
+        --line: #DDD8D1;
+        --field-bg: #FBFAF8;
+        --btn-bg: #9C5568;
+        --btn-ink: #FFFFFF;
+        --btn-hover: #7E4254;
+        --ok-bg: #EDF4EE;
+        --ok-line: #A3BFA8;
+        --ok-ink: #33663B;
+        --ng-bg: #F8EDED;
+        --ng-line: #D3A6A6;
+        --ng-ink: #963636;
+        --shadow: 0 1px 10px rgba(46, 42, 38, 0.06);
+      }
+      @media (prefers-color-scheme: dark) {
+        :root {
+          --bg: #1D1B19;
+          --surface: #262320;
+          --ink: #ECE7E0;
+          --ink-soft: #A79E93;
+          --accent: #C08B9B;
+          --accent-dark: #C08B9B;
+          --line: #453F39;
+          --field-bg: #211E1B;
+          --btn-bg: #C08B9B;
+          --btn-ink: #2A1D21;
+          --btn-hover: #D3A3B1;
+          --ok-bg: #22301F;
+          --ok-line: #4E6B4A;
+          --ok-ink: #B3D2AC;
+          --ng-bg: #3D2424;
+          --ng-line: #7C4848;
+          --ng-ink: #EFB9B9;
+          --shadow: 0 1px 10px rgba(0, 0, 0, 0.4);
+        }
+      }
+      * { box-sizing: border-box; }
+      body {
+        margin: 0;
+        background: var(--bg);
+        color: var(--ink);
+        font-family: 'Lato', 'ヒラギノ角ゴ ProN W3', 'Hiragino Kaku Gothic ProN', 'メイリオ', Meiryo, sans-serif;
+        line-height: 1.75;
+        -webkit-text-size-adjust: 100%;
+      }
+      .wrap {
+        max-width: 640px;
+        margin: 0 auto;
+        padding: 28px 18px 56px;
+      }
+      h1 {
+        font-size: 1.5rem;
+        line-height: 1.4;
+        margin: 0 0 10px;
+        letter-spacing: 0.05em;
+      }
+      .lead {
+        margin: 0 0 22px;
+        color: var(--ink-soft);
+        font-size: 0.98rem;
+      }
+      .card {
+        background: var(--surface);
+        border: 1px solid var(--line);
+        border-radius: 6px;
+        box-shadow: var(--shadow);
+        padding: 24px 22px 26px;
+      }
+      .field { margin-bottom: 18px; }
+      .field:last-of-type { margin-bottom: 0; }
+      .field > label {
+        display: block;
+        font-weight: 700;
+        font-size: 0.95rem;
+        margin-bottom: 6px;
+      }
+      .field > label .hint {
+        font-weight: 400;
+        color: var(--ink-soft);
+        font-size: 0.82rem;
+        margin-left: 6px;
+      }
+      .fmt-switch {
+        display: flex;
+        flex-wrap: wrap;
+        gap: 2px 20px;
+        margin: 0 0 6px;
+      }
+      .fmt-option {
+        display: inline-flex;
+        align-items: center;
+        gap: 7px;
+        font-size: 0.95rem;
+        padding: 6px 2px;
+        min-height: 32px;
+        cursor: pointer;
+      }
+      .fmt-option input {
+        width: 17px;
+        height: 17px;
+        margin: 0;
+        flex: none;
+        accent-color: var(--accent);
+        cursor: pointer;
+      }
+      textarea {
+        width: 100%;
+        font-family: ui-monospace, "SF Mono", Menlo, Consolas, monospace;
+        font-size: 0.92rem;
+        line-height: 1.55;
+        color: var(--ink);
+        background: var(--field-bg);
+        border: 1px solid var(--line);
+        border-radius: 4px;
+        padding: 10px 12px;
+        resize: vertical;
+        word-break: break-all;
+      }
+      textarea:focus {
+        outline: 2px solid var(--accent);
+        outline-offset: 1px;
+        border-color: var(--accent);
+      }
+      .actions {
+        margin-top: 20px;
+        display: flex;
+        flex-wrap: wrap;
+        gap: 10px;
+        align-items: center;
+      }
+      button {
+        min-height: 44px;
+        padding: 10px 28px;
+        font-size: 0.98rem;
+        font-weight: 700;
+        letter-spacing: 0.06em;
+        font-family: inherit;
+        color: var(--btn-ink);
+        background: var(--btn-bg);
+        border: none;
+        border-radius: 4px;
+        cursor: pointer;
+      }
+      button:hover { background: var(--btn-hover); }
+      button:disabled { opacity: 0.6; cursor: not-allowed; }
+      button.secondary {
+        background: transparent;
+        color: var(--ink-soft);
+        border: 1px solid var(--line);
+        font-weight: 400;
+        padding: 10px 16px;
+      }
+      button.secondary:hover { background: var(--field-bg); }
+      .result {
+        margin: 0 0 20px;
+        border-radius: 6px;
+        padding: 16px 18px;
+        display: none;
+      }
+      .result.show { display: block; }
+      .result .verdict {
+        font-size: 1.25rem;
+        font-weight: 700;
+        margin: 0 0 4px;
+        display: flex;
+        align-items: center;
+        gap: 10px;
+      }
+      .result .mark {
+        display: inline-flex;
+        align-items: center;
+        justify-content: center;
+        width: 30px;
+        height: 30px;
+        border-radius: 50%;
+        font-size: 1rem;
+        color: #fff;
+        flex: none;
+      }
+      .result p.detail { margin: 0; font-size: 0.92rem; }
+      .result.pulse { animation: result-pulse 0.55s ease; }
+      @keyframes result-pulse {
+        0% { transform: scale(0.985); box-shadow: 0 0 0 0 rgba(156, 85, 104, 0.35); }
+        60% { box-shadow: 0 0 0 8px rgba(156, 85, 104, 0); }
+        100% { transform: scale(1); box-shadow: 0 0 0 0 rgba(156, 85, 104, 0); }
+      }
+      @media (prefers-reduced-motion: reduce) {
+        .result.pulse { animation: none; }
+      }
+      .result.ok { background: var(--ok-bg); border: 1px solid var(--ok-line); }
+      .result.ok .verdict { color: var(--ok-ink); }
+      .result.ok .mark { background: var(--ok-ink); }
+      .result.ng { background: var(--ng-bg); border: 1px solid var(--ng-line); }
+      .result.ng .verdict { color: var(--ng-ink); }
+      .result.ng .mark { background: var(--ng-ink); }
+      .result.idle { background: var(--field-bg); border: 1px solid var(--line); }
+      .result.idle .verdict { color: var(--ink-soft); }
+      .result.idle .mark { background: var(--ink-soft); }
+      section.notes {
+        margin-top: 28px;
+        font-size: 0.94rem;
+      }
+      section.notes h2 {
+        font-size: 1.05rem;
+        margin: 0 0 8px;
+        padding-bottom: 6px;
+        letter-spacing: 0.04em;
+        border-bottom: 1px solid var(--ink);
+      }
+      section.notes p { margin: 0 0 10px; }
+      section.notes ul { margin: 0 0 10px; padding-left: 1.3em; }
+      section.notes li { margin-bottom: 4px; }
+      a { color: var(--accent-dark); overflow-wrap: anywhere; }
+      a:hover { text-decoration: none; }
+      code {
+        font-family: ui-monospace, "SF Mono", Menlo, Consolas, monospace;
+        font-size: 0.88em;
+        background: var(--field-bg);
+        border: 1px solid var(--line);
+        border-radius: 4px;
+        padding: 0 4px;
+      }
+      .privacy {
+        margin: 0 0 20px;
+        border: 1px solid var(--ok-line);
+        border-radius: 6px;
+        padding: 12px 16px;
+        font-size: 0.92rem;
+        background: var(--ok-bg);
+      }
+      .privacy strong { color: var(--ok-ink); }
+      footer {
+        margin-top: 34px;
+        font-size: 0.82rem;
+        color: var(--ink-soft);
+      }
+    </style>
+  </head>
+  <body>
+    <div class="wrap">
+      <h1>Ed25519 署名の検証</h1>
+      <div class="privacy">
+        <strong>検証はすべてこのブラウザの中で行われ、入力内容がサーバーに送られることはありません。</strong>
+        このページは外部のファイルやライブラリを読み込まない単一のHTMLファイルで、検証の計算もお使いの端末上で完結します。
+      </div>
+      <p class="lead">
+        テキストに対する Ed25519 署名が、この公開鍵と対になる秘密鍵で作られたものかどうかを確認できます。
+      </p>
+
+      <div class="card">
+        <form id="verify-form" novalidate>
+          <div class="result show idle" id="result" role="status" aria-live="polite">
+            <p class="verdict"><span class="mark" id="result-mark">…</span><span id="result-title">まだ検証していません</span></p>
+            <p class="detail" id="result-detail">署名対象のテキスト・署名・公開鍵を入力して、「検証する」を押してください。</p>
+          </div>
+          <div class="field">
+            <label for="message">署名対象のテキスト</label>
+            <textarea id="message" rows="2" spellcheck="false">F660EC8F-2B5C-4B03-8A61-D611CFAEFBBF</textarea>
+          </div>
+          <div class="field">
+            <label for="signature">署名 <span class="hint">Base64形式</span></label>
+            <textarea id="signature" rows="3" spellcheck="false">YeL/IEP+Hy3nDbdmFSY0M3T1eF7bEk6f9OlC73QKp3Hh0PipRDVfjhHTi9dcaOY8wY3TFVQ2IlNGsUYjAtppCQ==</textarea>
+          </div>
+          <div class="field">
+            <label for="pubkey">公開鍵 <span class="hint" id="pubkey-hint">Base64形式・32バイト</span></label>
+            <div class="fmt-switch" role="radiogroup" aria-label="公開鍵の形式">
+              <label class="fmt-option"><input type="radio" name="pubkey-format" id="fmt-base64" value="base64" checked /> Base64</label>
+              <label class="fmt-option"><input type="radio" name="pubkey-format" id="fmt-pem" value="pem" /> PEM</label>
+            </div>
+            <textarea id="pubkey" rows="3" spellcheck="false">Gocyn8crMJOdwNb2oq8d3zxfndIGBmUKdGGSly1I+jg=</textarea>
+          </div>
+          <div class="actions">
+            <button type="button" id="verify-btn">検証する</button>
+            <button type="button" class="secondary" id="reset-btn">初期値に戻す</button>
+          </div>
+        </form>
+      </div>
+
+      <section class="notes">
+        <h2>署名対象のテキスト・署名・公開鍵の初期値について</h2>
+        <p>
+          初期値は、X アカウント <a href="https://x.com/yz2cm_chatra" target="_blank" rel="noopener">@yz2cm_chatra</a> の以下ポストにも掲示されています：
+          <a href="https://x.com/yz2cm_chatra/status/2124839134565187667" target="_blank" rel="noopener">https://x.com/yz2cm_chatra/status/2124839134565187667</a>
+        </p>
+        <h2>今、秘密鍵を保持していることの確認</h2>
+        <p>
+          「<a href="https://x.com/yz2cm_chatra" target="_blank" rel="noopener">@yz2cm_chatra</a> が、今もこの公開鍵と対になる秘密鍵を保持していること」を確かめたい場合、次の手順で確認できます。
+        </p>
+        <ol>
+          <li>その場で新しく生成したユニークな文字列（UUID等）を作り、@yz2cm_chatra に送る。</li>
+          <li>@yz2cm_chatra がその文字列に秘密鍵で署名し、署名を送り返す。</li>
+          <li>このページの[署名対象のテキスト]に送った文字列、[署名]に送り返された署名、[公開鍵]にXのポストで公開されている公開鍵を入力して検証する。「検証OK」になれば確認できたことになります。</li>
+        </ol>
+        <h2>検証方式について</h2>
+        <p>
+          署名方式は <strong>Ed25519</strong>（RFC 8032）です。署名は64バイトで、Base64 形式で入力します。
+          公開鍵は32バイトで、Base64 形式または PEM 形式（SubjectPublicKeyInfo）のいずれかをラジオボタンで選んで入力できます。
+          署名対象のテキストは UTF-8 のバイト列としてそのまま署名の対象になります（末尾の改行の有無でも結果が変わります）。
+        </p>
+      </section>
+
+    </div>
+
+    <script>
+      'use strict';
+
+      /* ============================================================
+         Ed25519 (RFC 8032) verification with BigInt, including a
+         pure-JavaScript SHA-512. Web Crypto (crypto.subtle) is
+         deliberately not used: it is undefined outside secure
+         contexts (e.g. some iPhone browsers and in-app web views).
+         This block is kept separate from the UI script on purpose:
+         on a browser without BigInt support it fails to parse,
+         and the fallback implementation in the next block then
+         takes over instead of the whole page going dead.
+         ============================================================ */
+
+      var Ed25519BigIntVerify = (function () {
+        var P = (1n << 255n) - 19n;                                   // field prime
+        var L = (1n << 252n) + 27742317777372353535851937790883648493n; // group order
+
+        function mod(a) { var r = a % P; return r >= 0n ? r : r + P; }
+
+        function modPow(base, exp) {
+          var result = 1n, b = mod(base), e = exp;
+          while (e > 0n) {
+            if (e & 1n) result = mod(result * b);
+            b = mod(b * b);
+            e >>= 1n;
+          }
+          return result;
+        }
+
+        function modInv(a) { return modPow(a, P - 2n); }
+
+        var D = mod(-121665n * modInv(121666n));  // curve parameter d
+        var I = modPow(2n, (P - 1n) / 4n);        // sqrt(-1) mod p
+
+        function bytesToBigIntLE(bytes) {
+          var n = 0n;
+          for (var i = bytes.length - 1; i >= 0; i--) n = (n << 8n) | BigInt(bytes[i]);
+          return n;
+        }
+
+        /* ---------------- SHA-512 (FIPS 180-4), pure JS ----------------
+           64-bit words are held in BigInt and masked back to 64 bits,
+           so no Web Crypto support is required. */
+
+        var MASK64 = (1n << 64n) - 1n;
+
+        var SHA512_K = [
+          0x428a2f98d728ae22n, 0x7137449123ef65cdn, 0xb5c0fbcfec4d3b2fn, 0xe9b5dba58189dbbcn,
+          0x3956c25bf348b538n, 0x59f111f1b605d019n, 0x923f82a4af194f9bn, 0xab1c5ed5da6d8118n,
+          0xd807aa98a3030242n, 0x12835b0145706fben, 0x243185be4ee4b28cn, 0x550c7dc3d5ffb4e2n,
+          0x72be5d74f27b896fn, 0x80deb1fe3b1696b1n, 0x9bdc06a725c71235n, 0xc19bf174cf692694n,
+          0xe49b69c19ef14ad2n, 0xefbe4786384f25e3n, 0x0fc19dc68b8cd5b5n, 0x240ca1cc77ac9c65n,
+          0x2de92c6f592b0275n, 0x4a7484aa6ea6e483n, 0x5cb0a9dcbd41fbd4n, 0x76f988da831153b5n,
+          0x983e5152ee66dfabn, 0xa831c66d2db43210n, 0xb00327c898fb213fn, 0xbf597fc7beef0ee4n,
+          0xc6e00bf33da88fc2n, 0xd5a79147930aa725n, 0x06ca6351e003826fn, 0x142929670a0e6e70n,
+          0x27b70a8546d22ffcn, 0x2e1b21385c26c926n, 0x4d2c6dfc5ac42aedn, 0x53380d139d95b3dfn,
+          0x650a73548baf63den, 0x766a0abb3c77b2a8n, 0x81c2c92e47edaee6n, 0x92722c851482353bn,
+          0xa2bfe8a14cf10364n, 0xa81a664bbc423001n, 0xc24b8b70d0f89791n, 0xc76c51a30654be30n,
+          0xd192e819d6ef5218n, 0xd69906245565a910n, 0xf40e35855771202an, 0x106aa07032bbd1b8n,
+          0x19a4c116b8d2d0c8n, 0x1e376c085141ab53n, 0x2748774cdf8eeb99n, 0x34b0bcb5e19b48a8n,
+          0x391c0cb3c5c95a63n, 0x4ed8aa4ae3418acbn, 0x5b9cca4f7763e373n, 0x682e6ff3d6b2b8a3n,
+          0x748f82ee5defb2fcn, 0x78a5636f43172f60n, 0x84c87814a1f0ab72n, 0x8cc702081a6439ecn,
+          0x90befffa23631e28n, 0xa4506cebde82bde9n, 0xbef9a3f7b2c67915n, 0xc67178f2e372532bn,
+          0xca273eceea26619cn, 0xd186b8c721c0c207n, 0xeada7dd6cde0eb1en, 0xf57d4f7fee6ed178n,
+          0x06f067aa72176fban, 0x0a637dc5a2c898a6n, 0x113f9804bef90daen, 0x1b710b35131c471bn,
+          0x28db77f523047d84n, 0x32caab7b40c72493n, 0x3c9ebe0a15c9bebcn, 0x431d67c49c100d4cn,
+          0x4cc5d4becb3e42b6n, 0x597f299cfc657e2an, 0x5fcb6fab3ad6faecn, 0x6c44198c4a475817n
+        ];
+
+        function rotr64(x, n) { return ((x >> n) | (x << (64n - n))) & MASK64; }
+
+        function sha512(bytes) {
+          var H = [
+            0x6a09e667f3bcc908n, 0xbb67ae8584caa73bn, 0x3c6ef372fe94f82bn, 0xa54ff53a5f1d36f1n,
+            0x510e527fade682d1n, 0x9b05688c2b3e6c1fn, 0x1f83d9abfb41bd6bn, 0x5be0cd19137e2179n
+          ];
+
+          // Padding: 0x80, zeros, then the message bit length as a
+          // 128-bit big-endian integer (high 64 bits stay zero here).
+          var bitLen = BigInt(bytes.length) * 8n;
+          var total = Math.ceil((bytes.length + 1 + 16) / 128) * 128;
+          var padded = new Uint8Array(total);
+          padded.set(bytes, 0);
+          padded[bytes.length] = 0x80;
+          for (var i = 0; i < 8; i++) {
+            padded[total - 1 - i] = Number((bitLen >> BigInt(8 * i)) & 0xffn);
+          }
+
+          var W = new Array(80);
+          for (var block = 0; block < total; block += 128) {
+            var t, j;
+            for (t = 0; t < 16; t++) {
+              var w = 0n;
+              for (j = 0; j < 8; j++) w = (w << 8n) | BigInt(padded[block + t * 8 + j]);
+              W[t] = w;
+            }
+            for (t = 16; t < 80; t++) {
+              var s0 = rotr64(W[t - 15], 1n) ^ rotr64(W[t - 15], 8n) ^ (W[t - 15] >> 7n);
+              var s1 = rotr64(W[t - 2], 19n) ^ rotr64(W[t - 2], 61n) ^ (W[t - 2] >> 6n);
+              W[t] = (W[t - 16] + s0 + W[t - 7] + s1) & MASK64;
+            }
+
+            var a = H[0], b = H[1], c = H[2], d = H[3],
+                e = H[4], f = H[5], g = H[6], h = H[7];
+            for (t = 0; t < 80; t++) {
+              var S1 = rotr64(e, 14n) ^ rotr64(e, 18n) ^ rotr64(e, 41n);
+              var ch = (e & f) ^ ((e ^ MASK64) & g);
+              var temp1 = (h + S1 + ch + SHA512_K[t] + W[t]) & MASK64;
+              var S0 = rotr64(a, 28n) ^ rotr64(a, 34n) ^ rotr64(a, 39n);
+              var maj = (a & b) ^ (a & c) ^ (b & c);
+              var temp2 = (S0 + maj) & MASK64;
+              h = g; g = f; f = e;
+              e = (d + temp1) & MASK64;
+              d = c; c = b; b = a;
+              a = (temp1 + temp2) & MASK64;
+            }
+            H[0] = (H[0] + a) & MASK64;
+            H[1] = (H[1] + b) & MASK64;
+            H[2] = (H[2] + c) & MASK64;
+            H[3] = (H[3] + d) & MASK64;
+            H[4] = (H[4] + e) & MASK64;
+            H[5] = (H[5] + f) & MASK64;
+            H[6] = (H[6] + g) & MASK64;
+            H[7] = (H[7] + h) & MASK64;
+          }
+
+          var out = new Uint8Array(64);
+          for (i = 0; i < 8; i++) {
+            for (j = 0; j < 8; j++) {
+              out[i * 8 + j] = Number((H[i] >> BigInt(8 * (7 - j))) & 0xffn);
+            }
+          }
+          return out;
+        }
+
+        // Decode a 32-byte encoded point to extended coordinates.
+        function decodePoint(bytes) {
+          var yBytes = Uint8Array.from(bytes);
+          var sign = (yBytes[31] >> 7) & 1;
+          yBytes[31] &= 0x7f;
+          var y = bytesToBigIntLE(yBytes);
+          if (y >= P) throw new Error('y coordinate out of range');
+          var y2 = mod(y * y);
+          var xx = mod((y2 - 1n) * modInv(mod(D * y2 + 1n)));
+          var x = modPow(xx, (P + 3n) / 8n);
+          if (mod(x * x) !== xx) x = mod(x * I);
+          if (mod(x * x) !== xx) throw new Error('point is not on the curve');
+          if (Number(x & 1n) !== sign) x = P - x;
+          return { X: x, Y: y, T: mod(x * y), Z: 1n };
+        }
+
+        // Extended twisted Edwards addition (a = -1).
+        function pointAdd(p1, p2) {
+          var A = mod((p1.Y - p1.X) * (p2.Y - p2.X));
+          var B = mod((p1.Y + p1.X) * (p2.Y + p2.X));
+          var C = mod(2n * D * p1.T * p2.T);
+          var Dd = mod(2n * p1.Z * p2.Z);
+          var E = mod(B - A), F = mod(Dd - C), G = mod(Dd + C), H = mod(B + A);
+          return { X: mod(E * F), Y: mod(G * H), T: mod(E * H), Z: mod(F * G) };
+        }
+
+        function pointDouble(p1) {
+          var A = mod(p1.X * p1.X);
+          var B = mod(p1.Y * p1.Y);
+          var C = mod(2n * p1.Z * p1.Z);
+          var Dd = mod(-A);
+          var E = mod(mod((p1.X + p1.Y) * (p1.X + p1.Y)) - A - B);
+          var G = mod(Dd + B), F = mod(G - C), H = mod(Dd - B);
+          return { X: mod(E * F), Y: mod(G * H), T: mod(E * H), Z: mod(F * G) };
+        }
+
+        function scalarMult(point, scalar) {
+          var result = { X: 0n, Y: 1n, T: 0n, Z: 1n }; // neutral element
+          var addend = point, s = scalar;
+          while (s > 0n) {
+            if (s & 1n) result = pointAdd(result, addend);
+            addend = pointDouble(addend);
+            s >>= 1n;
+          }
+          return result;
+        }
+
+        function pointsEqual(p1, p2) {
+          return mod(p1.X * p2.Z) === mod(p2.X * p1.Z) &&
+                 mod(p1.Y * p2.Z) === mod(p2.Y * p1.Z);
+        }
+
+        // Base point B, decoded from its standard encoding 0x586666...66.
+        var BASE_BYTES = new Uint8Array(32).fill(0x66);
+        BASE_BYTES[0] = 0x58;
+        var BASE = decodePoint(BASE_BYTES);
+
+        // Returns true/false. Byte lengths are validated by the caller.
+        function verifyBytes(msgBytes, sigBytes, pubBytes) {
+          var Rbytes = sigBytes.slice(0, 32);
+          var S = bytesToBigIntLE(sigBytes.slice(32, 64));
+          if (S >= L) return false;
+
+          var A, R;
+          try {
+            A = decodePoint(pubBytes);
+            R = decodePoint(Rbytes);
+          } catch (e) { return false; }
+
+          var data = new Uint8Array(64 + msgBytes.length);
+          data.set(Rbytes, 0);
+          data.set(pubBytes, 32);
+          data.set(msgBytes, 64);
+
+          var h = bytesToBigIntLE(sha512(data)) % L;
+
+          // Check [S]B == R + [h]A
+          var left = scalarMult(BASE, S);
+          var right = pointAdd(R, scalarMult(A, h));
+          return pointsEqual(left, right);
+        }
+
+        return verifyBytes;
+      })();
+    </script>
+
+    <script>
+      'use strict';
+
+      /* ============================================================
+         Fallback implementation and UI wiring, in plain ES5.
+         This block must stay free of BigInt syntax so it still
+         parses — and the buttons still respond — on browsers
+         where the BigInt block above is rejected entirely.
+         ============================================================ */
+
+      var Ed25519Fallback = (function () {
+        'use strict';
+
+        /* ============================================================
+           Ed25519 (RFC 8032) verification and SHA-512 in plain ES5
+           arithmetic — no BigInt anywhere. Field elements are 16
+           limbs of 16 bits (little-endian) held in ordinary JS
+           numbers; every intermediate stays far below 2^53, so all
+           arithmetic is exact. Used only when the BigInt build is
+           unavailable (older browsers / in-app web views where the
+           BigInt script cannot even be parsed).
+           ============================================================ */
+
+        function fbZero() { return [0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0]; }
+        function fbOne() { var o = fbZero(); o[0] = 1; return o; }
+
+        function feCarry(a) {
+          var pass, i, c;
+          for (pass = 0; pass < 3; pass++) {
+            for (i = 0; i < 16; i++) {
+              c = Math.floor(a[i] / 65536);
+              a[i] -= c * 65536;
+              if (i < 15) a[i + 1] += c; else a[0] += c * 38; // 2^256 ≡ 38 (mod p)
+            }
+          }
+          return a;
+        }
+
+        function feNormalize(a) {
+          var pass, i, c, changed;
+          for (pass = 0; pass < 8; pass++) {
+            changed = false;
+            for (i = 0; i < 16; i++) {
+              c = Math.floor(a[i] / 65536);
+              if (c !== 0) changed = true;
+              a[i] -= c * 65536;
+              if (i < 15) a[i + 1] += c; else a[0] += c * 38;
+            }
+            if (!changed) break;
+          }
+          return a;
+        }
+
+        var P_LIMBS = [0xffed, 0xffff, 0xffff, 0xffff, 0xffff, 0xffff, 0xffff, 0xffff,
+                       0xffff, 0xffff, 0xffff, 0xffff, 0xffff, 0xffff, 0xffff, 0x7fff];
+
+        // Fully reduce modulo p, returning the canonical representative.
+        function feFreeze(a) {
+          var o = feNormalize(a.slice(0));
+          var t = [], borrow = 0, i, diff;
+          for (i = 0; i < 16; i++) {
+            diff = o[i] - P_LIMBS[i] - borrow;
+            if (diff < 0) { diff += 65536; borrow = 1; } else { borrow = 0; }
+            t[i] = diff;
+          }
+          return borrow === 0 ? t : o; // borrow 1 means o < p already
+        }
+
+        function feFromInt(x) { var o = fbZero(); o[0] = x; return feCarry(o); }
+        function feAdd(a, b) { var o = fbZero(), i; for (i = 0; i < 16; i++) o[i] = a[i] + b[i]; return feCarry(o); }
+        function feSub(a, b) { var o = fbZero(), i; for (i = 0; i < 16; i++) o[i] = a[i] - b[i]; return feCarry(o); }
+        function feNeg(a) { var o = fbZero(), i; for (i = 0; i < 16; i++) o[i] = -a[i]; return feCarry(o); }
+
+        function feMul(a, b) {
+          var c = [], o = fbZero(), i, j, k;
+          for (k = 0; k < 31; k++) c[k] = 0;
+          for (i = 0; i < 16; i++) for (j = 0; j < 16; j++) c[i + j] += a[i] * b[j];
+          for (k = 30; k >= 16; k--) c[k - 16] += 38 * c[k];
+          for (i = 0; i < 16; i++) o[i] = c[i];
+          return feCarry(o);
+        }
+        function feSq(a) { return feMul(a, a); }
+
+        function feEquals(a, b) {
+          var fa = feFreeze(a), fb = feFreeze(b), i;
+          for (i = 0; i < 16; i++) if (fa[i] !== fb[i]) return false;
+          return true;
+        }
+        function feIsZero(a) {
+          var f = feFreeze(a), i;
+          for (i = 0; i < 16; i++) if (f[i] !== 0) return false;
+          return true;
+        }
+
+        function feFromBytes(bytes) {
+          var o = fbZero(), i;
+          for (i = 0; i < 16; i++) o[i] = bytes[2 * i] | (bytes[2 * i + 1] << 8);
+          o[15] &= 0x7fff; // the top bit is the x sign, not part of the value
+          return o;
+        }
+        function feToBytes(a) {
+          var f = feFreeze(a), out = [], i;
+          for (i = 0; i < 16; i++) { out.push(f[i] & 0xff, (f[i] >> 8) & 0xff); }
+          return out;
+        }
+
+        function bytesFromHex(hex) {
+          var o = [], i;
+          for (i = 0; i + 1 < hex.length; i += 2) o.push(parseInt(hex.substr(i, 2), 16));
+          return o;
+        }
+
+        // Exponent byte strings (little-endian) for the fixed powers used below.
+        var EXP_PM2 = bytesFromHex('eb' + Array(31).join('ff') + '7f'); // p - 2
+        var EXP_P38 = bytesFromHex('fe' + Array(31).join('ff') + '0f'); // (p + 3) / 8
+        var EXP_P14 = bytesFromHex('fb' + Array(31).join('ff') + '1f'); // (p - 1) / 4
+        var L_BYTES = bytesFromHex('edd3f55c1a631258d69cf7a2def9de14' + Array(16).join('00') + '10'); // group order
+
+        function fePow(a, e) {
+          var r = fbOne(), i, bit;
+          for (i = 254; i >= 0; i--) {
+            r = feSq(r);
+            bit = (e[i >> 3] >> (i & 7)) & 1;
+            if (bit) r = feMul(r, a);
+          }
+          return r;
+        }
+        function feInvert(a) { return fePow(a, EXP_PM2); }
+
+        /* ---------------- SHA-512 (FIPS 180-4), 32-bit hi/lo pairs ---------------- */
+
+        var SHA512_K_HEX = [
+          '428a2f98d728ae22', '7137449123ef65cd', 'b5c0fbcfec4d3b2f', 'e9b5dba58189dbbc',
+          '3956c25bf348b538', '59f111f1b605d019', '923f82a4af194f9b', 'ab1c5ed5da6d8118',
+          'd807aa98a3030242', '12835b0145706fbe', '243185be4ee4b28c', '550c7dc3d5ffb4e2',
+          '72be5d74f27b896f', '80deb1fe3b1696b1', '9bdc06a725c71235', 'c19bf174cf692694',
+          'e49b69c19ef14ad2', 'efbe4786384f25e3', '0fc19dc68b8cd5b5', '240ca1cc77ac9c65',
+          '2de92c6f592b0275', '4a7484aa6ea6e483', '5cb0a9dcbd41fbd4', '76f988da831153b5',
+          '983e5152ee66dfab', 'a831c66d2db43210', 'b00327c898fb213f', 'bf597fc7beef0ee4',
+          'c6e00bf33da88fc2', 'd5a79147930aa725', '06ca6351e003826f', '142929670a0e6e70',
+          '27b70a8546d22ffc', '2e1b21385c26c926', '4d2c6dfc5ac42aed', '53380d139d95b3df',
+          '650a73548baf63de', '766a0abb3c77b2a8', '81c2c92e47edaee6', '92722c851482353b',
+          'a2bfe8a14cf10364', 'a81a664bbc423001', 'c24b8b70d0f89791', 'c76c51a30654be30',
+          'd192e819d6ef5218', 'd69906245565a910', 'f40e35855771202a', '106aa07032bbd1b8',
+          '19a4c116b8d2d0c8', '1e376c085141ab53', '2748774cdf8eeb99', '34b0bcb5e19b48a8',
+          '391c0cb3c5c95a63', '4ed8aa4ae3418acb', '5b9cca4f7763e373', '682e6ff3d6b2b8a3',
+          '748f82ee5defb2fc', '78a5636f43172f60', '84c87814a1f0ab72', '8cc702081a6439ec',
+          '90befffa23631e28', 'a4506cebde82bde9', 'bef9a3f7b2c67915', 'c67178f2e372532b',
+          'ca273eceea26619c', 'd186b8c721c0c207', 'eada7dd6cde0eb1e', 'f57d4f7fee6ed178',
+          '06f067aa72176fba', '0a637dc5a2c898a6', '113f9804bef90dae', '1b710b35131c471b',
+          '28db77f523047d84', '32caab7b40c72493', '3c9ebe0a15c9bebc', '431d67c49c100d4c',
+          '4cc5d4becb3e42b6', '597f299cfc657e2a', '5fcb6fab3ad6faec', '6c44198c4a475817'
+        ];
+        var SHA512_H_HEX = [
+          '6a09e667f3bcc908', 'bb67ae8584caa73b', '3c6ef372fe94f82b', 'a54ff53a5f1d36f1',
+          '510e527fade682d1', '9b05688c2b3e6c1f', '1f83d9abfb41bd6b', '5be0cd19137e2179'
+        ];
+
+        function w64(hex) { return [parseInt(hex.slice(0, 8), 16), parseInt(hex.slice(8, 16), 16)]; }
+        function rotr64(x, n) {
+          var hi = x[0], lo = x[1];
+          if (n < 32) return [((hi >>> n) | (lo << (32 - n))) >>> 0, ((lo >>> n) | (hi << (32 - n))) >>> 0];
+          if (n === 32) return [lo, hi];
+          n -= 32;
+          return [((lo >>> n) | (hi << (32 - n))) >>> 0, ((hi >>> n) | (lo << (32 - n))) >>> 0];
+        }
+        function shr64(x, n) { return [x[0] >>> n, ((x[1] >>> n) | (x[0] << (32 - n))) >>> 0]; }
+        function xor64(a, b) { return [(a[0] ^ b[0]) >>> 0, (a[1] ^ b[1]) >>> 0]; }
+        function and64(a, b) { return [(a[0] & b[0]) >>> 0, (a[1] & b[1]) >>> 0]; }
+        function not64(a) { return [(~a[0]) >>> 0, (~a[1]) >>> 0]; }
+        function add64() {
+          var hi = 0, lo = 0, i, pair, carry;
+          for (i = 0; i < arguments.length; i++) {
+            pair = arguments[i];
+            lo += pair[1];
+            carry = Math.floor(lo / 4294967296);
+            lo -= carry * 4294967296;
+            hi = (hi + pair[0] + carry) % 4294967296;
+          }
+          return [hi, lo];
+        }
+
+        function sha512(bytes) {
+          var H = [], K = [], i, t, j;
+          for (i = 0; i < 8; i++) H.push(w64(SHA512_H_HEX[i]));
+          for (i = 0; i < 80; i++) K.push(w64(SHA512_K_HEX[i]));
+
+          var bitLen = bytes.length * 8;
+          var total = Math.ceil((bytes.length + 1 + 16) / 128) * 128;
+          var padded = new Uint8Array(total);
+          padded.set(bytes, 0);
+          padded[bytes.length] = 0x80;
+          var lenHi = Math.floor(bitLen / 4294967296), lenLo = bitLen % 4294967296;
+          for (i = 0; i < 4; i++) {
+            padded[total - 1 - i] = (lenLo >>> (8 * i)) & 0xff;
+            padded[total - 5 - i] = (lenHi >>> (8 * i)) & 0xff;
+          }
+
+          var W = [], block;
+          for (block = 0; block < total; block += 128) {
+            for (t = 0; t < 16; t++) {
+              var o = block + t * 8;
+              W[t] = [((padded[o] << 24) | (padded[o + 1] << 16) | (padded[o + 2] << 8) | padded[o + 3]) >>> 0,
+                      ((padded[o + 4] << 24) | (padded[o + 5] << 16) | (padded[o + 6] << 8) | padded[o + 7]) >>> 0];
+            }
+            for (t = 16; t < 80; t++) {
+              var s0 = xor64(xor64(rotr64(W[t - 15], 1), rotr64(W[t - 15], 8)), shr64(W[t - 15], 7));
+              var s1 = xor64(xor64(rotr64(W[t - 2], 19), rotr64(W[t - 2], 61)), shr64(W[t - 2], 6));
+              W[t] = add64(W[t - 16], s0, W[t - 7], s1);
+            }
+            var a = H[0], b = H[1], c = H[2], d = H[3], e = H[4], f = H[5], g = H[6], h = H[7];
+            for (t = 0; t < 80; t++) {
+              var S1 = xor64(xor64(rotr64(e, 14), rotr64(e, 18)), rotr64(e, 41));
+              var ch = xor64(and64(e, f), and64(not64(e), g));
+              var temp1 = add64(h, S1, ch, K[t], W[t]);
+              var S0 = xor64(xor64(rotr64(a, 28), rotr64(a, 34)), rotr64(a, 39));
+              var maj = xor64(xor64(and64(a, b), and64(a, c)), and64(b, c));
+              var temp2 = add64(S0, maj);
+              h = g; g = f; f = e;
+              e = add64(d, temp1);
+              d = c; c = b; b = a;
+              a = add64(temp1, temp2);
+            }
+            H[0] = add64(H[0], a); H[1] = add64(H[1], b); H[2] = add64(H[2], c); H[3] = add64(H[3], d);
+            H[4] = add64(H[4], e); H[5] = add64(H[5], f); H[6] = add64(H[6], g); H[7] = add64(H[7], h);
+          }
+
+          var out = new Uint8Array(64);
+          for (i = 0; i < 8; i++) {
+            for (j = 0; j < 4; j++) {
+              out[i * 8 + j] = (H[i][0] >>> (8 * (3 - j))) & 0xff;
+              out[i * 8 + 4 + j] = (H[i][1] >>> (8 * (3 - j))) & 0xff;
+            }
+          }
+          return out;
+        }
+
+        /* ---------------- Curve point operations ---------------- */
+
+        var D_FE = null, SQRT_M1 = null, TWO_FE = null, DTWO_FE = null, BASE_PT = null;
+
+        function decodePoint(bytes) {
+          var sign = (bytes[31] >> 7) & 1;
+          var yb = [], i;
+          for (i = 0; i < 32; i++) yb.push(bytes[i]);
+          yb[31] &= 0x7f;
+          var y = feFromBytes(yb);
+          var enc = feToBytes(y), same = true;
+          for (i = 0; i < 32; i++) if (enc[i] !== yb[i]) { same = false; break; }
+          if (!same) return null; // y >= p: not a canonical encoding
+          var y2 = feSq(y);
+          var u = feSub(y2, fbOne());
+          var v = feAdd(feMul(D_FE, y2), fbOne());
+          var xx = feMul(u, feInvert(v));
+          var x = fePow(xx, EXP_P38);
+          if (!feEquals(feSq(x), xx)) x = feMul(x, SQRT_M1);
+          if (!feEquals(feSq(x), xx)) return null; // not on the curve
+          if (feIsZero(x) && sign === 1) return null;
+          if ((feToBytes(x)[0] & 1) !== sign) x = feNeg(x);
+          return { X: x, Y: y, T: feMul(x, y), Z: fbOne() };
+        }
+
+        // Extended twisted Edwards addition (a = -1); mirrors the BigInt build.
+        function ptAdd(p1, p2) {
+          var A = feMul(feSub(p1.Y, p1.X), feSub(p2.Y, p2.X));
+          var B = feMul(feAdd(p1.Y, p1.X), feAdd(p2.Y, p2.X));
+          var C = feMul(DTWO_FE, feMul(p1.T, p2.T));
+          var Dd = feMul(TWO_FE, feMul(p1.Z, p2.Z));
+          var E = feSub(B, A), F = feSub(Dd, C), G = feAdd(Dd, C), H = feAdd(B, A);
+          return { X: feMul(E, F), Y: feMul(G, H), T: feMul(E, H), Z: feMul(F, G) };
+        }
+
+        function ptDouble(p1) {
+          var A = feSq(p1.X);
+          var B = feSq(p1.Y);
+          var C = feMul(TWO_FE, feSq(p1.Z));
+          var Dd = feNeg(A);
+          var E = feSub(feSub(feSq(feAdd(p1.X, p1.Y)), A), B);
+          var G = feAdd(Dd, B), F = feSub(G, C), H = feSub(Dd, B);
+          return { X: feMul(E, F), Y: feMul(G, H), T: feMul(E, H), Z: feMul(F, G) };
+        }
+
+        function scalarMult(pt, s) {
+          var result = { X: fbZero(), Y: fbOne(), T: fbZero(), Z: fbOne() }; // neutral element
+          var addend = pt, topBit = -1, i, j;
+          for (i = s.length - 1; i >= 0; i--) {
+            if (s[i] !== 0) {
+              for (j = 7; j >= 0; j--) if ((s[i] >> j) & 1) { topBit = i * 8 + j; break; }
+              break;
+            }
+          }
+          for (i = 0; i <= topBit; i++) {
+            if ((s[i >> 3] >> (i & 7)) & 1) result = ptAdd(result, addend);
+            if (i < topBit) addend = ptDouble(addend);
+          }
+          return result;
+        }
+
+        function bytesLessThan(a, b) { // 32-byte little-endian arrays
+          var i;
+          for (i = 31; i >= 0; i--) {
+            if (a[i] !== b[i]) return a[i] < b[i];
+          }
+          return false;
+        }
+
+        function verifyBytes(msgBytes, sigBytes, pubBytes) {
+          var Rbytes = [], Sbytes = [], i;
+          for (i = 0; i < 32; i++) { Rbytes.push(sigBytes[i]); Sbytes.push(sigBytes[32 + i]); }
+          if (!bytesLessThan(Sbytes, L_BYTES)) return false; // S out of range
+
+          var A = decodePoint(pubBytes);
+          if (!A) return false;
+          var R = decodePoint(Rbytes);
+          if (!R) return false;
+
+          var data = new Uint8Array(64 + msgBytes.length);
+          data.set(Rbytes, 0);
+          data.set(pubBytes, 32);
+          data.set(msgBytes, 64);
+          var hBytes = sha512(data);
+
+          // Check [S]B == R + [h]A (h used unreduced; A has order L)
+          var left = scalarMult(BASE_PT, Sbytes);
+          var right = ptAdd(R, scalarMult(A, hBytes));
+          return feEquals(feMul(left.X, right.Z), feMul(right.X, left.Z)) &&
+                 feEquals(feMul(left.Y, right.Z), feMul(right.Y, left.Z));
+        }
+
+        try {
+          TWO_FE = feFromInt(2);
+          D_FE = feMul(feNeg(feFromInt(121665)), feInvert(feFromInt(121666)));
+          DTWO_FE = feAdd(D_FE, D_FE);
+          SQRT_M1 = fePow(TWO_FE, EXP_P14);
+          var baseBytes = [0x58], bi;
+          for (bi = 0; bi < 31; bi++) baseBytes.push(0x66);
+          BASE_PT = decodePoint(baseBytes);
+          if (!BASE_PT) return null;
+          return { verify: verifyBytes, sha512: sha512 };
+        } catch (e) {
+          return null;
+        }
+      })();
+
+      /* ---------------- Input decoding helpers ---------------- */
+
+      function base64Decode(str) {
+        var cleaned = String(str).replace(/\s+/g, '');
+        if (!/^[A-Za-z0-9+/]*={0,2}$/.test(cleaned) || cleaned.length % 4 !== 0) {
+          throw new Error('Base64の形式が正しくありません');
+        }
+        var bin;
+        try { bin = atob(cleaned); } catch (e) {
+          throw new Error('Base64の形式が正しくありません');
+        }
+        var out = new Uint8Array(bin.length);
+        for (var i = 0; i < bin.length; i++) out[i] = bin.charCodeAt(i);
+        return out;
+      }
+
+      // UTF-8 encode, without relying on TextEncoder being present.
+      function utf8Encode(str) {
+        if (typeof TextEncoder !== 'undefined') return new TextEncoder().encode(str);
+        var out = [], i, c, c2, cp;
+        for (i = 0; i < str.length; i++) {
+          c = str.charCodeAt(i);
+          if (c < 0x80) {
+            out.push(c);
+          } else if (c < 0x800) {
+            out.push(0xc0 | (c >> 6), 0x80 | (c & 0x3f));
+          } else if (c >= 0xd800 && c <= 0xdbff) {
+            c2 = (i + 1 < str.length) ? str.charCodeAt(i + 1) : 0;
+            if (c2 >= 0xdc00 && c2 <= 0xdfff) {
+              cp = 0x10000 + ((c - 0xd800) << 10) + (c2 - 0xdc00);
+              out.push(0xf0 | (cp >> 18), 0x80 | ((cp >> 12) & 0x3f), 0x80 | ((cp >> 6) & 0x3f), 0x80 | (cp & 0x3f));
+              i++;
+            } else {
+              out.push(0xef, 0xbf, 0xbd); // unpaired surrogate -> U+FFFD
+            }
+          } else if (c >= 0xdc00 && c <= 0xdfff) {
+            out.push(0xef, 0xbf, 0xbd); // unpaired surrogate -> U+FFFD
+          } else {
+            out.push(0xe0 | (c >> 12), 0x80 | ((c >> 6) & 0x3f), 0x80 | (c & 0x3f));
+          }
+        }
+        return new Uint8Array(out);
+      }
+
+      // DER prefix of an Ed25519 SubjectPublicKeyInfo (RFC 8410).
+      var SPKI_PREFIX = [0x30, 0x2a, 0x30, 0x05, 0x06, 0x03, 0x2b, 0x65, 0x70, 0x03, 0x21, 0x00];
+
+      // Returns the 32-byte public key for the selected input format;
+      // throws an Error with a Japanese message on bad input.
+      function parsePublicKey(text, format) {
+        if (format === 'pem') {
+          var m = /-----BEGIN PUBLIC KEY-----([\s\S]*?)-----END PUBLIC KEY-----/.exec(String(text));
+          if (!m) throw new Error('公開鍵はPEM形式（-----BEGIN PUBLIC KEY----- から -----END PUBLIC KEY----- まで）で入力してください');
+          var der = base64Decode(m[1]);
+          var i, isSpki = der.length === 44;
+          if (isSpki) {
+            for (i = 0; i < 12; i++) if (der[i] !== SPKI_PREFIX[i]) { isSpki = false; break; }
+          }
+          if (isSpki) return der.slice(12);
+          if (der.length === 32) return der;
+          throw new Error('PEMからEd25519の公開鍵（32バイト）を取り出せませんでした。Ed25519の公開鍵のPEMかどうか確認してください');
+        }
+        var raw = base64Decode(text);
+        if (raw.length !== 32) throw new Error('公開鍵は32バイト（Base64）で入力してください（現在 ' + raw.length + ' バイト）');
+        return raw;
+      }
+
+      /* ---------------- UI ---------------- */
+
+      var DEFAULTS = {
+        message: 'F660EC8F-2B5C-4B03-8A61-D611CFAEFBBF',
+        signature: 'YeL/IEP+Hy3nDbdmFSY0M3T1eF7bEk6f9OlC73QKp3Hh0PipRDVfjhHTi9dcaOY8wY3TFVQ2IlNGsUYjAtppCQ==',
+        pubkey: 'Gocyn8crMJOdwNb2oq8d3zxfndIGBmUKdGGSly1I+jg=',
+        pubkeyPem: '-----BEGIN PUBLIC KEY-----\nMCowBQYDK2VwAyEAGocyn8crMJOdwNb2oq8d3zxfndIGBmUKdGGSly1I+jg=\n-----END PUBLIC KEY-----'
+      };
+
+      var form = document.getElementById('verify-form');
+      var btn = document.getElementById('verify-btn');
+      var resetBtn = document.getElementById('reset-btn');
+      var messageEl = document.getElementById('message');
+      var signatureEl = document.getElementById('signature');
+      var pubkeyEl = document.getElementById('pubkey');
+      var pubHint = document.getElementById('pubkey-hint');
+      var radioBase64 = document.getElementById('fmt-base64');
+      var radioPem = document.getElementById('fmt-pem');
+      var resultBox = document.getElementById('result');
+      var resultMark = document.getElementById('result-mark');
+      var resultTitle = document.getElementById('result-title');
+      var resultDetail = document.getElementById('result-detail');
+
+      // The banner is always visible; before any verification it shows
+      // this neutral prompt asking the visitor to enter values and verify.
+      function showIdle() {
+        resultBox.className = 'result show idle';
+        resultMark.textContent = '…';
+        resultTitle.textContent = 'まだ検証していません';
+        resultDetail.textContent = '署名対象のテキスト・署名・公開鍵を入力して、「検証する」を押してください。';
+      }
+
+      function showResult(ok, title, detail) {
+        resultBox.className = 'result show ' + (ok ? 'ok' : 'ng');
+        resultMark.textContent = ok ? '✓' : '✕';
+        resultTitle.textContent = title;
+        resultDetail.textContent = detail;
+        // Restart the pulse animation even when the verdict is unchanged,
+        // so pressing the button again always gives visible feedback.
+        resultBox.classList.remove('pulse');
+        void resultBox.offsetWidth;
+        resultBox.classList.add('pulse');
+      }
+
+      // Pick the verification engine: the BigInt build when it is
+      // present and passes a self-test against the known-good default
+      // values, otherwise the plain-JS fallback. If neither works,
+      // the banner says so instead of the button failing silently.
+      function selfTest(impl) {
+        try {
+          return impl(utf8Encode(DEFAULTS.message), base64Decode(DEFAULTS.signature), base64Decode(DEFAULTS.pubkey)) === true;
+        } catch (e) { return false; }
+      }
+      var activeVerify = null;
+      if (typeof Ed25519BigIntVerify === 'function' && selfTest(Ed25519BigIntVerify)) {
+        activeVerify = Ed25519BigIntVerify;
+      } else if (Ed25519Fallback && selfTest(Ed25519Fallback.verify)) {
+        activeVerify = Ed25519Fallback.verify;
+      }
+
+      var running = false;
+      var runToken = 0;
+
+      function runVerify() {
+        if (running) return;
+        running = true;
+        var token = ++runToken;
+        btn.disabled = true;
+        btn.textContent = '検証中…';
+        var started = Date.now();
+        // Defer the computation briefly so the busy label can paint
+        // before a slow (fallback) verification blocks the thread.
+        setTimeout(function () {
+          var unavailable = !activeVerify;
+          var ok = false, errorMessage = null;
+          try {
+            if (unavailable) throw new Error('お使いのブラウザでは、署名の検証に必要な機能が利用できないため、検証を実行できませんでした。最新のブラウザで再度お試しください。');
+            var msgBytes = utf8Encode(messageEl.value);
+            var sigBytes = base64Decode(signatureEl.value);
+            if (sigBytes.length !== 64) throw new Error('署名は64バイト（Base64）で入力してください（現在 ' + sigBytes.length + ' バイト）');
+            var pubBytes = parsePublicKey(pubkeyEl.value, currentFormat());
+            ok = activeVerify(msgBytes, sigBytes, pubBytes);
+          } catch (e) {
+            errorMessage = (e && e.message) ? e.message : '入力内容を確認してください。';
+          }
+          // Keep the busy label up briefly so the press is perceptible
+          // even though the check itself finishes almost instantly.
+          var wait = 350 - (Date.now() - started);
+          var finish = function () {
+            if (token !== runToken) return; // a reset superseded this run
+            running = false;
+            btn.textContent = '検証する';
+            if (errorMessage !== null) {
+              showResult(false, unavailable ? '検証機能を利用できません' : '検証できませんでした', errorMessage);
+            } else if (ok) {
+              showResult(true, '検証OK',
+                'この署名は、この公開鍵に対応する秘密鍵で、この署名対象のテキストに対して作られたものです。');
+            } else {
+              showResult(false, '検証NG',
+                '署名・公開鍵・署名対象のテキストの組み合わせが一致しません。いずれかが本来のものと異なっています。');
+            }
+            updateVerifyBtn();
+          };
+          if (wait > 0) setTimeout(finish, wait); else finish();
+        }, 30);
+      }
+
+      // The button is a plain click target (not a form submit), so the
+      // verification runs even where form submission is suppressed;
+      // the submit handler stays as a second path, guarded by `running`.
+      btn.addEventListener('click', function () { runVerify(); });
+      form.addEventListener('submit', function (ev) {
+        ev.preventDefault();
+        runVerify();
+      });
+
+      resetBtn.addEventListener('click', function () {
+        runToken++;
+        running = false;
+        messageEl.value = DEFAULTS.message;
+        signatureEl.value = DEFAULTS.signature;
+        pubkeyEl.value = DEFAULTS.pubkey;
+        radioBase64.checked = true;
+        pubHint.textContent = 'Base64形式・32バイト';
+        btn.textContent = '検証する';
+        showIdle();
+        updateVerifyBtn();
+      });
+
+      function currentFormat() { return radioPem.checked ? 'pem' : 'base64'; }
+
+      function onFormatChange() {
+        var fmt = currentFormat();
+        pubHint.textContent = fmt === 'pem' ? 'PEM形式' : 'Base64形式・32バイト';
+        // If the field still holds the default key, show that same key
+        // in the newly selected format; leave user input untouched.
+        if (fmt === 'pem' && pubkeyEl.value === DEFAULTS.pubkey) {
+          pubkeyEl.value = DEFAULTS.pubkeyPem;
+        } else if (fmt === 'base64' && pubkeyEl.value === DEFAULTS.pubkeyPem) {
+          pubkeyEl.value = DEFAULTS.pubkey;
+        }
+        updateVerifyBtn();
+      }
+      radioBase64.addEventListener('change', onFormatChange);
+      radioPem.addEventListener('change', onFormatChange);
+
+      // The verify button is usable only while all three fields have
+      // content; if any field is empty it stays disabled.
+      var inputFields = [messageEl, signatureEl, pubkeyEl];
+      function updateVerifyBtn() {
+        var allFilled = inputFields.every(function (f) { return f.value.trim() !== ''; });
+        btn.disabled = running || !allFilled;
+      }
+      inputFields.forEach(function (f) {
+        f.addEventListener('input', updateVerifyBtn);
+      });
+
+      // Start in the idle state: the banner stays visible and asks the
+      // visitor to press 検証する rather than verifying on load.
+      showIdle();
+      updateVerifyBtn();
+      if (!activeVerify) {
+        showResult(false, '検証機能を利用できません',
+          'お使いのブラウザでは、署名の検証に必要な機能が利用できないため、検証を実行できませんでした。最新のブラウザで再度お試しください。');
+      }
+    </script>
+  </body>
+</html>
