@@ -224,7 +224,31 @@
       }
       section.notes p { margin: 0 0 10px; }
       section.notes ul { margin: 0 0 10px; padding-left: 1.3em; }
+      section.notes ol { margin: 0 0 10px; padding-left: 1.5em; }
       section.notes li { margin-bottom: 4px; }
+      section.notes table {
+        width: 100%;
+        border-collapse: collapse;
+        margin: 4px 0 12px;
+        font-size: 0.94rem;
+        line-height: 1.6;
+      }
+      section.notes th,
+      section.notes td {
+        border: 1px solid var(--line);
+        padding: 8px 10px;
+        text-align: left;
+        vertical-align: top;
+        overflow-wrap: anywhere;
+      }
+      section.notes th {
+        background: var(--field-bg);
+        font-weight: 700;
+      }
+      section.notes th:first-child,
+      section.notes td:first-child {
+        width: 38%;
+      }
       a { color: var(--accent-dark); overflow-wrap: anywhere; }
       a:hover { text-decoration: none; }
       code {
@@ -299,13 +323,44 @@
         </p>
         <h2>今、秘密鍵を保持していることの確認</h2>
         <p>
-          「<a href="https://x.com/yz2cm_chatra" target="_blank" rel="noopener">@yz2cm_chatra</a> が、今もこの公開鍵と対になる秘密鍵を保持していること」を確かめたい場合、次の手順で確認できます。
+          署名の検証に成功した場合、その署名が、検証対象のテキストに対して、指定した公開鍵の対となる秘密鍵を用いて作成されたと判断できます。ただし、その秘密鍵を誰が保持・管理しているのか、実際に誰が署名操作をしたのかまでは、検証結果だけでは分かりません。
+        </p>
+        <p>
+          また、過去に作成された署名はコピーできるため、既存の署名を提示するだけでは、現在も秘密鍵を使えることの確認にはなりません。
+        </p>
+        <p>
+          Xアカウント <a href="https://x.com/yz2cm_chatra" target="_blank" rel="noopener">@yz2cm_chatra</a> が、今回の確認に応じて新しい署名を作成できることを確かめるには、次の手順で確認してください。検証に使う公開鍵は、前述のXのポストを参照してください。
         </p>
         <ol>
-          <li>その場で新しく生成したユニークな文字列（UUID等）を作り、@yz2cm_chatra に送る。</li>
-          <li>@yz2cm_chatra がその文字列に秘密鍵で署名し、署名を送り返す。</li>
-          <li>このページの[署名対象のテキスト]に送った文字列、[署名]に送り返された署名、[公開鍵]にXのポストで公開されている公開鍵を入力して検証する。「検証OK」になれば確認できたことになります。</li>
+          <li>その場で、十分に長く予測困難なランダム文字列を生成します。その文字列を、Xの <a href="https://x.com/yz2cm_chatra" target="_blank" rel="noopener">@yz2cm_chatra</a> に送ります。以前の文字列は再利用しないでください。</li>
+          <li><a href="https://x.com/yz2cm_chatra" target="_blank" rel="noopener">@yz2cm_chatra</a> から、その文字列に対する署名を返信してもらいます。</li>
+          <li>このページに次の内容を入力し、「検証する」をクリックします。</li>
         </ol>
+        <table>
+          <thead>
+            <tr>
+              <th scope="col">入力欄</th>
+              <th scope="col">入力する内容</th>
+            </tr>
+          </thead>
+          <tbody>
+            <tr>
+              <td>署名対象のテキスト</td>
+              <td>自分が送ったランダム文字列</td>
+            </tr>
+            <tr>
+              <td>署名</td>
+              <td>返信された署名</td>
+            </tr>
+            <tr>
+              <td>公開鍵</td>
+              <td>事前にXのポストで確認した公開鍵</td>
+            </tr>
+          </tbody>
+        </table>
+        <p>
+          <strong>「検証OK」</strong>と表示されれば、今回送った文字列に対する有効な署名を、このアカウントから受け取れたことが確認できます。なお、この確認は、秘密鍵をその人だけが保有していることや、秘密鍵が漏洩していないことまで保証するものではありません。
+        </p>
         <h2>検証方式について</h2>
         <ul>
           <li>署名方式：<strong>Ed25519</strong>（RFC 8032）</li>
