@@ -167,11 +167,12 @@
       }
       button.secondary:hover { background: var(--field-bg); }
       .result {
-        margin: 0 0 20px;
+        margin: 20px 0 0;
         border-radius: 6px;
         padding: 16px 18px;
         display: none;
       }
+      .result.top { margin: 0 0 20px; }
       .result.show { display: block; }
       .result .verdict {
         font-size: 1.25rem;
@@ -296,9 +297,9 @@
 
       <div class="card">
         <form id="verify-form" novalidate>
-          <div class="result show idle" id="result" role="status" aria-live="polite">
-            <p class="verdict"><span class="mark" id="result-mark">…</span><span id="result-title">まだ検証していません</span></p>
-            <p class="detail" id="result-detail">署名対象のテキスト・署名・公開鍵を入力して、「検証する」を押してください。</p>
+          <div class="result show idle top" id="result-top">
+            <p class="verdict"><span class="mark" id="result-top-mark">…</span><span id="result-top-title">まだ検証していません</span></p>
+            <p class="detail" id="result-top-detail">署名対象のテキスト・署名・公開鍵を入力して、「検証する」を押してください。</p>
           </div>
           <div class="field">
             <label for="message">署名対象のテキスト</label>
@@ -320,18 +321,25 @@
             <button type="button" id="verify-btn">検証する</button>
             <button type="button" class="secondary" id="reset-btn">初期値に戻す</button>
           </div>
+          <div class="result show idle" id="result" role="status" aria-live="polite">
+            <p class="verdict"><span class="mark" id="result-mark">…</span><span id="result-title">まだ検証していません</span></p>
+            <p class="detail" id="result-detail">署名対象のテキスト・署名・公開鍵を入力して、「検証する」を押してください。</p>
+          </div>
         </form>
       </div>
 
       <section class="notes">
         <h2>署名対象のテキスト・署名・公開鍵の初期値について</h2>
         <p>
-          初期値は、X アカウント <a href="https://x.com/yz2cm_chatra" target="_blank" rel="noopener">@yz2cm_chatra</a> の以下ポストにも掲示されています：
+          初期値は、画像に透かしで入っている Ed25519 署名と、その署名に用いた秘密鍵と対になる公開鍵、その署名の対象となったテキストです。
+        </p>
+        <p>
+          初期値は、Xアカウント <a href="https://x.com/yz2cm_chatra" target="_blank" rel="noopener">@yz2cm_chatra</a> の以下ポストでも掲示しています：
           <a href="https://x.com/yz2cm_chatra/status/2126470761800196431" target="_blank" rel="noopener">https://x.com/yz2cm_chatra/status/2126470761800196431</a>
         </p>
-        <h2>今、秘密鍵を保持していることの確認</h2>
+        <h2>今、秘密鍵を保有していることの確認</h2>
         <p>
-          署名の検証に成功した場合、その署名が、検証対象のテキストに対して、指定した公開鍵の対となる秘密鍵を用いて作成されたと判断できます。ただし、その秘密鍵を誰が保持・管理しているのか、実際に誰が署名操作をしたのかまでは、検証結果だけでは分かりません。
+          署名の検証に成功した場合、その署名が、署名対象のテキストに対して、指定した公開鍵と対になる秘密鍵を用いて作成されたと判断できます。ただし、その秘密鍵を誰が保有・管理しているのか、実際に誰が署名操作をしたのかまでは、検証結果だけでは分かりません。
         </p>
         <p>
           また、過去に作成された署名はコピーできるため、既存の署名を提示するだけでは、現在も秘密鍵を使えることの確認にはなりません。
@@ -370,12 +378,32 @@
           <strong>「検証OK」</strong>と表示されれば、今回送った文字列に対する有効な署名を、このアカウントから受け取れたことが確認できます。なお、この確認は、秘密鍵をその人だけが保有していることや、秘密鍵が漏洩していないことまで保証するものではありません。
         </p>
         <h2>検証方式について</h2>
-        <ul>
-          <li>署名方式：<strong>Ed25519</strong>（RFC 8032）</li>
-          <li>署名：64バイトを Base64 形式で入力します</li>
-          <li>公開鍵：32バイトを、Base64 形式または PEM 形式（SubjectPublicKeyInfo）のいずれかで入力します</li>
-          <li>署名対象のテキスト：UTF-8 のバイト列としてそのまま署名の対象になります（末尾の改行の有無でも結果が変わります）</li>
-        </ul>
+        <table>
+          <thead>
+            <tr>
+              <th scope="col">項目</th>
+              <th scope="col">内容</th>
+            </tr>
+          </thead>
+          <tbody>
+            <tr>
+              <td>署名方式</td>
+              <td>Ed25519（RFC 8032）</td>
+            </tr>
+            <tr>
+              <td>署名</td>
+              <td>64バイトを Base64 形式で入力します</td>
+            </tr>
+            <tr>
+              <td>公開鍵</td>
+              <td>32バイトを、Base64 形式または PEM 形式（SubjectPublicKeyInfo）のいずれかで入力します</td>
+            </tr>
+            <tr>
+              <td>署名対象のテキスト</td>
+              <td>UTF-8 のバイト列としてそのまま署名の対象になります（末尾の改行の有無でも結果が変わります）</td>
+            </tr>
+          </tbody>
+        </table>
       </section>
 
     </div>
@@ -1036,25 +1064,43 @@
       var resultTitle = document.getElementById('result-title');
       var resultDetail = document.getElementById('result-detail');
 
-      // The banner is always visible; before any verification it shows
+      // Two identical banners — one above the 署名対象のテキスト field and
+      // one below the 検証する button — always show the same state.
+      // The bottom one carries the aria-live announcement; the top one
+      // mirrors it visually so screen readers are not told twice.
+      var banners = [
+        {
+          box: document.getElementById('result-top'),
+          mark: document.getElementById('result-top-mark'),
+          title: document.getElementById('result-top-title'),
+          detail: document.getElementById('result-top-detail')
+        },
+        { box: resultBox, mark: resultMark, title: resultTitle, detail: resultDetail }
+      ];
+
+      // The banners are always visible; before any verification they show
       // this neutral prompt asking the visitor to enter values and verify.
       function showIdle() {
-        resultBox.className = 'result show idle';
-        resultMark.textContent = '…';
-        resultTitle.textContent = 'まだ検証していません';
-        resultDetail.textContent = '署名対象のテキスト・署名・公開鍵を入力して、「検証する」を押してください。';
+        banners.forEach(function (b) {
+          b.box.className = 'result show idle' + (b.box.id === 'result-top' ? ' top' : '');
+          b.mark.textContent = '…';
+          b.title.textContent = 'まだ検証していません';
+          b.detail.textContent = '署名対象のテキスト・署名・公開鍵を入力して、「検証する」を押してください。';
+        });
       }
 
       function showResult(ok, title, detail) {
-        resultBox.className = 'result show ' + (ok ? 'ok' : 'ng');
-        resultMark.textContent = ok ? '✓' : '✕';
-        resultTitle.textContent = title;
-        resultDetail.textContent = detail;
-        // Restart the pulse animation even when the verdict is unchanged,
-        // so pressing the button again always gives visible feedback.
-        resultBox.classList.remove('pulse');
-        void resultBox.offsetWidth;
-        resultBox.classList.add('pulse');
+        banners.forEach(function (b) {
+          b.box.className = 'result show ' + (ok ? 'ok' : 'ng') + (b.box.id === 'result-top' ? ' top' : '');
+          b.mark.textContent = ok ? '✓' : '✕';
+          b.title.textContent = title;
+          b.detail.textContent = detail;
+          // Restart the pulse animation even when the verdict is unchanged,
+          // so pressing the button again always gives visible feedback.
+          b.box.classList.remove('pulse');
+          void b.box.offsetWidth;
+          b.box.classList.add('pulse');
+        });
       }
 
       // Pick the verification engine: the BigInt build when it is
@@ -1109,7 +1155,7 @@
               showResult(false, unavailable ? '検証機能を利用できません' : '検証できませんでした', errorMessage);
             } else if (ok) {
               showResult(true, '検証OK',
-                'この署名は、この公開鍵に対応する秘密鍵で、この署名対象のテキストに対して作られたものです。');
+                'この署名は、この公開鍵と対になる秘密鍵で、この署名対象のテキストに対して作られたものです。');
             } else {
               showResult(false, '検証NG',
                 '署名・公開鍵・署名対象のテキストの組み合わせが一致しません。いずれかが本来のものと異なっています。');
