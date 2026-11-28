@@ -295,7 +295,7 @@
         <h2>署名対象のテキスト・署名・公開鍵の初期値について</h2>
         <p>
           初期値は、X アカウント <a href="https://x.com/yz2cm_chatra" target="_blank" rel="noopener">@yz2cm_chatra</a> の以下ポストにも掲示されています：
-          <a href="https://x.com/yz2cm_chatra/status/2124839134565187667" target="_blank" rel="noopener">https://x.com/yz2cm_chatra/status/2124839134565187667</a>
+          <a href="https://x.com/yz2cm_chatra/status/2126470761800196431" target="_blank" rel="noopener">https://x.com/yz2cm_chatra/status/2126470761800196431</a>
         </p>
         <h2>今、秘密鍵を保持していることの確認</h2>
         <p>
@@ -307,11 +307,12 @@
           <li>このページの[署名対象のテキスト]に送った文字列、[署名]に送り返された署名、[公開鍵]にXのポストで公開されている公開鍵を入力して検証する。「検証OK」になれば確認できたことになります。</li>
         </ol>
         <h2>検証方式について</h2>
-        <p>
-          署名方式は <strong>Ed25519</strong>（RFC 8032）です。署名は64バイトで、Base64 形式で入力します。
-          公開鍵は32バイトで、Base64 形式または PEM 形式（SubjectPublicKeyInfo）のいずれかをラジオボタンで選んで入力できます。
-          署名対象のテキストは UTF-8 のバイト列としてそのまま署名の対象になります（末尾の改行の有無でも結果が変わります）。
-        </p>
+        <ul>
+          <li>署名方式：<strong>Ed25519</strong>（RFC 8032）</li>
+          <li>署名：64バイトを Base64 形式で入力します</li>
+          <li>公開鍵：32バイトを、Base64 形式または PEM 形式（SubjectPublicKeyInfo）のいずれかで入力します</li>
+          <li>署名対象のテキスト：UTF-8 のバイト列としてそのまま署名の対象になります（末尾の改行の有無でも結果が変わります）</li>
+        </ul>
       </section>
 
     </div>
